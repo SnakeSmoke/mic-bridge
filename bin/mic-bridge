@@ -1,0 +1,112 @@
+#!/bin/bash
+# Sets up Mic Bridge between this Mac and another one, or removes it from both.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+files=$here/../dist
+[ -d "$here/../libexec" ] && files=$here/../libexec
+app=~/Applications/"Mic Bridge.app"
+settings=local.mic-bridge
+remote=.local/share/mic-bridge
+driver=MicBridge.driver/Contents/Info.plist
+
+usage() {
+    cat <<'END'
+Use this Mac's microphone on another Mac.
+
+  mic-bridge setup <user>@<host>   Install Mic Bridge on this Mac and the other one
+  mic-bridge setup                 Do it again for the same Mac, after an upgrade
+  mic-bridge remove                Remove Mic Bridge from both Macs
+
+Turn on Remote Login on the other Mac first: System Settings > General > Sharing.
+END
+}
+
+fail() {
+    echo "mic-bridge: $1" >&2
+    exit 1
+}
+
+# Without a host, uses the one from the last setup.
+choose_host() {
+    host=${1:-$(defaults read "$settings" host 2>/dev/null || true)}
+    case $host in
+        "") fail "Which Mac? Usage: mic-bridge setup <user>@<host>" ;;
+        -*) fail "Not a host: $host" ;;
+    esac
+}
+
+try_ssh() {
+    ssh -o BatchMode=yes -o ConnectTimeout=10 -- "$host" true 2>&1
+}
+
+# The app connects without anyone there to type a password, so the other Mac has to accept a key.
+allow_key() {
+    local problem
+    problem=$(try_ssh) && return
+    case $problem in
+        *"Permission denied"* | *"Host key verification failed"*) ;;
+        *) fail "Can't reach $host: $problem
+Is Remote Login on there? System Settings > General > Sharing." ;;
+    esac
+    if ! ls ~/.ssh/id_*.pub >/dev/null 2>&1; then
+        echo "Creating an SSH key for this Mac: ~/.ssh/id_ed25519"
+        ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+    fi
+    echo "Letting this Mac sign in to $host. Enter your password for that Mac when asked."
+    ssh-copy-id "$host"
+    problem=$(try_ssh) || fail "$host still asks for a password: $problem
+If your SSH key has a passphrase, run this and try again: ssh-add --apple-use-keychain"
+}
+
+install_remote() {
+    local installed bundled
+    # Starts from an empty folder, so nothing from an earlier version stays behind.
+    ssh -- "$host" "rm -rf ~/$remote ~/.local/bin/micbridge.new && mkdir -p ~/$remote ~/.local/bin"
+    scp -qr -- "$files/remote/MicBridge.driver" "$files/remote/install-driver" "$host:$remote/"
+    # Replaced by renaming, so a running receiver is left alone.
+    scp -q -- "$files/remote/micbridge" "$host:.local/bin/micbridge.new"
+    ssh -- "$host" "mv ~/.local/bin/micbridge.new ~/.local/bin/micbridge"
+
+    bundled=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$files/remote/$driver")
+    installed=$(ssh -- "$host" "/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' /Library/Audio/Plug-Ins/HAL/$driver" 2>/dev/null || true)
+    [ "$installed" = "$bundled" ] && return
+    [ -t 0 ] || fail "Run this in a terminal, then run setup again: ssh -t $host sudo $remote/install-driver"
+    echo "Installing the virtual microphone on $host. Enter your password for that Mac."
+    ssh -t -- "$host" "sudo $remote/install-driver"
+}
+
+quit_app() {
+    pkill -x MicBridgeApp || true
+    while pgrep -qx MicBridgeApp; do sleep 0.1; done
+}
+
+setup() {
+    [ -d "$files" ] || fail "Not built yet. Run ./build.sh first."
+    choose_host "${1:-}"
+    allow_key
+    install_remote
+    quit_app
+    mkdir -p ~/Applications
+    rm -rf "$app"
+    cp -R "$files/Mic Bridge.app" "$app"
+    defaults write "$settings" host -string "$host"
+    open "$app"
+    echo "Done. Mic Bridge is in the menu bar. Allow the microphone when it asks."
+}
+
+remove() {
+    choose_host "${1:-}"
+    echo "Removing the virtual microphone from $host. Enter your password for that Mac."
+    ssh -t -- "$host" "sudo $remote/install-driver --remove && rm -rf ~/$remote ~/.local/bin/micbridge"
+    quit_app
+    rm -rf "$app"
+    defaults delete "$settings" 2>/dev/null || true
+    echo "Done. Mic Bridge is gone from both Macs."
+}
+
+case ${1:-help} in
+    setup | remove) "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage >&2; exit 1 ;;
+esac

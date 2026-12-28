@@ -27,18 +27,30 @@ microphone turns on, and it turns off again when that app stops.
 
 ## Install
 
-You need macOS 13 or later on both Macs, and the Xcode command line tools (`xcode-select --install`)
-on yours.
+You need macOS 13 or later on both Macs, and [Homebrew](https://brew.sh) on yours.
 
 1. On the other Mac, turn on Remote Login in System Settings > General > Sharing.
-2. On your Mac, let it sign in with a key, then install:
+2. On your Mac:
 
-       ssh-copy-id <user>@<host>
-       ./install.sh <user>@<host>
+       brew install snakesmoke/tap/mic-bridge
+       mic-bridge setup <user>@<host>
 
 3. Allow the microphone when Mic Bridge asks.
 
 With Tailscale on both Macs, use the Tailscale address as `<host>` and it works from any network.
+
+The app signs in to the other Mac with your SSH key. If you don't have one, setup creates one without a
+passphrase in `~/.ssh`, and it adds the key to the other Mac. It asks for your password there, once to
+add the key and once to install the driver.
+
+To upgrade, run setup again so that both Macs get the new version. It remembers the other Mac, but
+macOS asks you to allow the microphone again:
+
+    brew upgrade mic-bridge
+    mic-bridge setup
+
+Without Homebrew, get the source and run `./build.sh`, then `bin/mic-bridge setup <user>@<host>`. That
+needs the Xcode command line tools (`xcode-select --install`).
 
 ## How it works
 
@@ -54,8 +66,9 @@ played back to you, so you would hear yourself.
 | `Sources/MicBridgeCore` | The ssh connection and shared audio helpers |
 | `Sources/micbridge` | The receiver that runs on the other Mac |
 | `Sources/MicBridgeDriver` | The virtual microphone, a Core Audio driver in C |
+| `bin/mic-bridge` | The setup command |
 
-Run the tests with `swift test`.
+Run the tests with `swift test` and `Tests/setup-test.sh`.
 
 ## When something is wrong
 
@@ -66,7 +79,7 @@ The top line of the menu says what the app is doing, or what went wrong. For the
 ## Alternatives
 
 [Telemic](https://github.com/peakviber/telemic) solves the same problem, also free and MIT licensed. It
-has a signed installer, pairs with a QR code, and can use a phone or any browser as the microphone.
+has a signed app to download, pairs with a QR code, and can use a phone or any browser as the microphone.
 Choose it if you want something polished and both Macs run macOS 26 or later.
 
 Mic Bridge is smaller and does less. What it does differently: it connects by itself while Screen
@@ -75,10 +88,10 @@ ssh between the two Macs, and it is built for macOS 13 and later.
 
 ## Uninstall
 
-    ssh -t <user>@<host> sudo .local/share/mic-bridge/install-driver --remove
-    ssh <user>@<host> rm -r .local/share/mic-bridge .local/bin/micbridge
+    mic-bridge remove
+    brew uninstall mic-bridge
 
-Then quit Mic Bridge and delete it from the Applications folder in your home folder.
+The first command removes Mic Bridge from both Macs, except the SSH key.
 
 ## License
 

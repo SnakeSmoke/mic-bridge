@@ -71,7 +71,7 @@ final class Bridge: @unchecked Sendable {
             return state = .waiting
         }
         guard let host = UserDefaults.standard.string(forKey: "host") else {
-            return state = .problem("No other Mac chosen. Run install.sh")
+            return state = .problem("No other Mac chosen. Run mic-bridge setup")
         }
         connect(to: host)
     }

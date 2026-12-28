@@ -9,7 +9,7 @@ struct VirtualMicrophone {
 
     init() throws {
         guard let id = try AudioDevice.find(uid: kMicBridgeDeviceUID) else {
-            throw Failure("The virtual microphone isn't installed on the other Mac. Run install.sh again.")
+            throw Failure("The virtual microphone isn't installed on the other Mac. Run mic-bridge setup again.")
         }
         self.id = id
     }
