@@ -85,16 +85,6 @@ Works, on one pair of Apple silicon Macs with macOS 15.5 on the near side and ma
 - Running `mic-bridge setup` again on a pair that was already set up, which is what an upgrade does.
 - Talking to an app on the other Mac, without hearing yourself.
 
-Not tried on real Macs yet:
-
-- `mic-bridge setup` on a new pair. Its key and password steps have only run in the automated tests.
-- `mic-bridge remove`, also only in the automated tests.
-- Intel Macs. Everything is built for them, but has never run on one.
-- Other macOS versions, from 13 up.
-
-If you try one of these, [open an issue](https://github.com/SnakeSmoke/mic-bridge/issues) and say how it
-went.
-
 ## Alternatives
 
 [Telemic](https://github.com/peakviber/telemic) solves the same problem, also free and MIT licensed. It
