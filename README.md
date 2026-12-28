@@ -1,0 +1,85 @@
+# Mic Bridge
+
+Use your Mac's microphone on another Mac that you control with Screen Sharing.
+
+macOS Screen Sharing sends you the other Mac's sound, but not your voice the other way. With Mic
+Bridge, voice calls, dictation and voice assistants on the other Mac hear you as if you sat there.
+
+There is nothing to start. While Screen Sharing is open, a menu bar app keeps the other Mac connected
+and makes "Mic Bridge" its default microphone. When an app over there starts listening, your
+microphone turns on, and it turns off again when that app stops.
+
+<img src="docs/menu.png" width="722" alt="The Mic Bridge menu in two states. Left, an outlined microphone: Ready, turns on when the other Mac listens. Right, a filled microphone: On, the other Mac hears you.">
+
+- **Turn it off:** menu bar icon > Share This Mac's Microphone.
+- **Start with the Mac:** menu bar icon > Open at Login.
+- The app uses whichever microphone is your Mac's default input, also when it changes.
+
+## Know before you install
+
+- **Any app on the other Mac can turn your microphone on** while Screen Sharing is open and sharing is
+  on. macOS shows its orange dot whenever that happens. Only connect to Macs you trust.
+- **It installs an audio driver on the other Mac**, which needs an administrator password there and
+  briefly restarts that Mac's sound.
+- **It is young.** It has been used on one pair of Apple silicon Macs, with macOS 15.5 on the near side
+  and macOS 27.0 on the other. Intel Macs are untested.
+- You build it yourself. The app and driver are signed for local use only, not notarized by Apple.
+
+## Install
+
+You need macOS 13 or later on both Macs, and the Xcode command line tools (`xcode-select --install`)
+on yours.
+
+1. On the other Mac, turn on Remote Login in System Settings > General > Sharing.
+2. On your Mac, let it sign in with a key, then install:
+
+       ssh-copy-id <user>@<host>
+       ./install.sh <user>@<host>
+
+3. Allow the microphone when Mic Bridge asks.
+
+With Tailscale on both Macs, use the Tailscale address as `<host>` and it works from any network.
+
+## How it works
+
+<img src="docs/how-it-works.svg" width="960" alt="Your microphone goes to Mic Bridge.app on your Mac, over ssh to the receiver on the other Mac, into the virtual microphone and on to any app. When an app starts listening, the other Mac asks yours to turn the microphone on.">
+
+`MicBridge.driver` is a virtual microphone that takes audio directly. With a loopback device such as
+BlackHole the audio has to be played on the other Mac, and Screen Sharing sends everything that is
+played back to you, so you would hear yourself.
+
+| Folder | What it is |
+| --- | --- |
+| `Sources/MicBridgeApp` | The menu bar app: connects, and records while it is asked to |
+| `Sources/MicBridgeCore` | The ssh connection and shared audio helpers |
+| `Sources/micbridge` | The receiver that runs on the other Mac |
+| `Sources/MicBridgeDriver` | The virtual microphone, a Core Audio driver in C |
+
+Run the tests with `swift test`.
+
+## When something is wrong
+
+The top line of the menu says what the app is doing, or what went wrong. For the history:
+
+    /usr/bin/log show --last 1h --predicate 'subsystem == "local.mic-bridge"'
+
+## Alternatives
+
+[Telemic](https://github.com/peakviber/telemic) solves the same problem, also free and MIT licensed. It
+has a signed installer, pairs with a QR code, and can use a phone or any browser as the microphone.
+Choose it if you want something polished and both Macs run macOS 26 or later.
+
+Mic Bridge is smaller and does less. What it does differently: it connects by itself while Screen
+Sharing is open, your microphone is on only while an app on the other Mac listens, it needs nothing but
+ssh between the two Macs, and it is built for macOS 13 and later.
+
+## Uninstall
+
+    ssh -t <user>@<host> sudo .local/share/mic-bridge/install-driver --remove
+    ssh <user>@<host> rm -r .local/share/mic-bridge .local/bin/micbridge
+
+Then quit Mic Bridge and delete it from the Applications folder in your home folder.
+
+## License
+
+[MIT](LICENSE)

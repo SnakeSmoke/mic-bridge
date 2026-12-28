@@ -1,0 +1,16 @@
+#!/bin/bash
+# Installs the virtual microphone next to this script and restarts the Mac's audio. Run with sudo.
+# With --remove, takes it away again.
+set -euo pipefail
+source_bundle="$(cd "$(dirname "$0")" && pwd)/MicBridge.driver"
+installed=/Library/Audio/Plug-Ins/HAL/MicBridge.driver
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo." >&2; exit 1; }
+
+rm -rf "$installed"
+if [ "${1:-}" != --remove ]; then
+    mkdir -p "$(dirname "$installed")"
+    cp -R "$source_bundle" "$installed"
+    chown -R root:wheel "$installed"
+fi
+killall coreaudiod || true
+echo "Done. Sound on this Mac restarts now, which takes a few seconds."
