@@ -21,9 +21,10 @@ microphone turns on, and it turns off again when that app stops.
   on. macOS shows its orange dot whenever that happens. Only connect to Macs you trust.
 - **It installs an audio driver on the other Mac**, which needs an administrator password there and
   briefly restarts that Mac's sound.
-- **It is young.** It has been used on one pair of Apple silicon Macs, with macOS 15.5 on the near side
-  and macOS 27.0 on the other. Intel Macs are untested.
-- You build it yourself. The app and driver are signed for local use only, not notarized by Apple.
+- **It is young**, and parts of it have only been tried on one pair of Macs. See
+  [What has been tested](#what-has-been-tested).
+- Homebrew builds it on your Mac. The app and driver are signed for local use only, not notarized by
+  Apple.
 
 ## Install
 
@@ -75,6 +76,24 @@ Run the tests with `swift test` and `Tests/setup-test.sh`.
 The top line of the menu says what the app is doing, or what went wrong. For the history:
 
     /usr/bin/log show --last 1h --predicate 'subsystem == "local.mic-bridge"'
+
+## What has been tested
+
+Works, on one pair of Apple silicon Macs with macOS 15.5 on the near side and macOS 27.0 on the other:
+
+- Installing with Homebrew.
+- Running `mic-bridge setup` again on a pair that was already set up, which is what an upgrade does.
+- Talking to an app on the other Mac, without hearing yourself.
+
+Not tried on real Macs yet:
+
+- `mic-bridge setup` on a new pair. Its key and password steps have only run in the automated tests.
+- `mic-bridge remove`, also only in the automated tests.
+- Intel Macs. Everything is built for them, but has never run on one.
+- Other macOS versions, from 13 up.
+
+If you try one of these, [open an issue](https://github.com/SnakeSmoke/mic-bridge/issues) and say how it
+went.
 
 ## Alternatives
 
